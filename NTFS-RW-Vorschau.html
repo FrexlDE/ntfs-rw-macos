@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>NTFS-RW</title>
+<style>
+:root{
+ color-scheme:light dark;
+ --paper:#fff;--side:#f3f5f8;--soft:#f7f8fb;--fg:#172234;--muted:#617083;--dim:#687789;
+ --rule:#e1e6ed;--blue:#1261d3;--pick:#dfeafa;--picked:#0a4ca7;--hover:#e9edf3;
+ --good:#087354;--gsoft:#e1f6ec;--amber:#945107;--asoft:#fff1d5;--red:#b83039;--rsoft:#ffebed;
+ --shadow:0 1px 2px #142b4910;--accent:#1169e9;--d:14px;
+ font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Arial,sans-serif;
+ font-size:14px;color:var(--fg);background:var(--paper);-webkit-font-smoothing:antialiased
+}
+*{box-sizing:border-box}
+@media (prefers-color-scheme:dark){
+ :root{--paper:#202328;--side:#191c20;--soft:#292e35;--fg:#eff2f8;--muted:#b3bece;--dim:#a0aebf;--rule:#383e48;--blue:#87bbff;--pick:#203f66;--picked:#abd3ff;--hover:#303640;--good:#75e0bd;--gsoft:#173c31;--amber:#fed185;--asoft:#45361d;--red:#ff9398;--rsoft:#45282b;--shadow:0 1px 2px #0001}
+}
+html,body{height:100%;margin:0;overflow:hidden}
+body{user-select:none;-webkit-user-select:none}
+button,select{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;transition:background .12s,transform .12s;padding:0}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled,select:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid #4898fd;outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,h3,p,pre{margin:0}
+svg.ico{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+article{position:relative;display:grid;grid-template-columns:224px minmax(0,1fr);height:100%;width:100%;overflow:hidden;background:var(--paper)}
+aside{background:var(--side);border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0;padding:0 12px}
+.brand{height:75px;flex-shrink:0;display:flex;align-items:center;padding:0 6px;gap:10px;font-size:17px;font-weight:690;letter-spacing:-.4px}
+.brandmark{width:32px;height:32px;display:grid;place-items:center;background:linear-gradient(155deg,#4699ff,#054cd1);border-radius:9px;color:white;box-shadow:inset 0 1px 1px #ffffff65,0 2px 4px #16386022}
+.brandmark .ico{width:23px;height:23px}
+.iconbtn{color:var(--muted);height:28px;width:28px;border-radius:7px;flex-shrink:0}
+.iconbtn:hover:not(:disabled),.quiet:hover:not(:disabled){background:var(--hover);color:var(--fg)}
+#refresh{margin-left:auto}
+.overline{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:11.5px;letter-spacing:.35px;font-weight:620;padding:0 9px;margin:9px 0 10px}
+#count{font-size:11px;min-width:19px;border-radius:6px;padding:1px 5px;text-align:center;background:var(--rule)}
+#devices{overflow:auto;flex:1}
+.disk{display:flex;gap:11px;width:100%;height:64px;padding:8px 11px;text-align:left;border-radius:10px;justify-content:flex-start;margin-bottom:4px}
+.disk:hover{background:var(--hover)}
+.disk.current{background:var(--pick);color:var(--picked)}
+.disk.current:disabled,.disk:disabled{opacity:1}
+.disk .glyph{width:27px;height:27px;position:relative;flex:none;display:grid;place-items:center;color:var(--muted)}
+.disk .glyph .ico{width:26px;height:26px;stroke-width:1.5}
+.disk.current .glyph{color:var(--blue)}
+.dot{height:7px;width:7px;border-radius:50%;background:#94a1b3;display:inline-block;flex:none}
+.dot.ok{background:#1bb386}.dot.read{background:#ef9c27}.dot.warn{background:#e26566}
+.titles{display:grid;gap:5px;min-width:0;flex:1}
+.titles b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.titles small{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;line-height:1.25}
+.current small{color:var(--picked)}
+.noitems{padding:9px;color:var(--muted);font-size:13px;line-height:1.5}
+/* Das Aktionsfeld zeigt immer nur den nächsten möglichen Schritt an. */
+:root{--blue:#065cc6;--sky:#edf5ff;--frame:#d7e8ff;--workInk:#25466b;--active:#1169df;--dot:#15986e;--shadow:0 1px 2px #142b490b;--side:#f3f5f8;--rule:#dfe4eb}
+@media(prefers-color-scheme:dark){:root{--blue:#97c6ff;--sky:#1e3147;--frame:#2e4965;--workInk:#c3d6ec;--active:#136bdc;--side:#181b20;--paper:#22252a;--rule:#3c414a;--pick:#233e61;--dot:#4adbb1;--shadow:none}}
+article{grid-template-columns:230px minmax(0,1fr)}
+aside{padding:0 13px}
+.brand{height:78px;font-size:18px;padding:0 7px;letter-spacing:-.56px;gap:11px}
+.brandmark{border-radius:10px;width:34px;height:34px;box-shadow:0 2px 6px #1965db25,inset 0 1px 2px #ffffff90}
+.brandmark .ico{width:24px;height:24px}
+.overline{font-size:12px;letter-spacing:.02px;font-weight:600;margin:10px 0}
+.disk{height:67px;padding:9px 10px;gap:10px}
+.disk.current{box-shadow:inset 0 0 0 1px #5585ca18}
+.disk .glyph{width:27px}
+.titles{gap:4px}.titles small{font-size:11.5px;letter-spacing:-.06px}
+#backendPanel{padding:10px 0 16px}
+#driverRow,.sideLink{display:flex;align-items:center;width:100%;padding:0 9px;min-height:34px;border-radius:7px;gap:8px;font-size:13px;font-weight:500;white-space:nowrap;justify-content:flex-start}
+#driverRow{margin-top:7px;border-top:1px solid var(--rule);border-radius:0;padding:13px 8px 4px;justify-content:space-between}
+#driver{width:111px;height:29px;font-size:12px;border:1px solid var(--rule);border-radius:7px;background:var(--paper);padding:0 6px}
+#driverRow label,#doctor{font-size:12px;color:var(--muted)}
+.sideLink:hover:not(:disabled),.quiet:hover:not(:disabled){background:var(--hover);color:var(--fg)}
+.push{margin-left:auto;color:var(--dim)}.push .ico{width:14px;height:14px}
+#doctor .dot{margin-left:4px;flex-shrink:0}#help .ico:not(.push .ico){color:var(--blue)}
+main{min-width:0;min-height:0;display:flex;flex-direction:column}
+#space{flex:1;overflow:auto;display:flex;flex-direction:column}
+#content{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:stretch;padding:22px 32px 26px;max-width:820px;margin:0 auto;width:100%}
+.hero{display:flex;align-items:center;gap:17px;margin:0 0 21px}
+#drivePic{width:124px;margin-left:-7px;display:block;flex:none;--lamp:#f8ad39}
+#drivePic.green{--lamp:#34efae}
+#drivePic.off{--lamp:#78849a}
+.summary{min-width:0;flex:1}
+#title{font-size:26px;letter-spacing:-.95px;font-weight:670;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.24;margin:6px 0 4px}
+#meta{font-size:13px;color:var(--muted);line-height:1.4}
+.badge{font-size:11.5px;font-weight:610;border-radius:15px;display:inline-flex;align-items:center;padding:4px 9px;gap:5px;background:var(--hover);color:var(--muted)}
+.badge .ico{width:12px;height:12px;stroke-width:2}
+.badge.read{background:var(--asoft);color:var(--amber)}
+.badge.ok{background:var(--gsoft);color:var(--good)}
+.badge.warn{background:var(--rsoft);color:var(--red)}
+.btn{padding:0 14px;min-height:36px;border:1px solid var(--rule);border-radius:9px;font-weight:545;font-size:13px;box-shadow:var(--shadow);background:var(--paper)}
+.btn:hover:not(:disabled){background:var(--hover)}
+.btn.main{background:var(--active);border:1px solid #0052ca70;color:white;box-shadow:0 1px 2px #13347818,inset 0 1px #ffffff29}
+.btn.main:hover:not(:disabled){background:#085dd3}
+#eject{height:32px;min-height:32px;padding:0 12px;font-size:12.5px}
+#eject .ico{height:15px}
+#work{background:var(--sky);border:1px solid var(--frame);border-radius:16px;padding:21px;display:flex;gap:15px;align-items:flex-start}
+#work.caution{background:var(--asoft);border-color:#d3974c40}
+#work.caution #accent,#work.caution #hint{color:var(--amber)}
+#work h2{font-size:17px;letter-spacing:-.35px;font-weight:640;line-height:1.28;margin:0}
+#accent{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--paper);color:var(--blue);box-shadow:0 1px 3px #142b4910}
+#accent .ico{width:23px;height:23px}
+.workbody{flex:1;min-width:0}
+#hint{font-size:13px;line-height:1.52;color:var(--workInk);margin:5px 0 0;max-width:495px}
+#hint:empty{display:none}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+#working{padding:15px 0 5px}
+.bar{height:4px;overflow:hidden;border-radius:5px;background:var(--frame)}
+.bar i{display:block;background:var(--active);border-radius:4px;height:100%;width:42%;animation:busybar 1.65s ease-in-out infinite alternate}
+@keyframes busybar{0%{transform:translateX(0)}100%{transform:translateX(138%)}}
+#details{margin-top:20px}
+.caption{display:flex;justify-content:space-between;align-items:center;min-height:27px;gap:8px;margin-bottom:8px}
+.caption h2{font-size:14px;letter-spacing:-.14px;font-weight:615}
+#preview{font-size:12px;color:var(--blue);gap:5px}
+#preview .ico{width:15px;height:15px}
+.rows{border:1px solid var(--rule);border-radius:12px}
+.rows>div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;min-height:37px;margin:0 15px}
+.rows>div+div{border-top:1px solid var(--rule)}
+.rows>div>span:first-child{color:var(--muted);white-space:nowrap}
+.mono,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:12px;-webkit-user-select:text;user-select:text;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copyrow{display:flex;gap:5px;min-width:0;align-items:center}
+.copyrow button{width:22px;height:23px;margin-right:-4px}
+.copyrow button .ico{height:14px;width:14px}
+.tools{display:flex;gap:9px;margin-top:17px;flex-wrap:wrap}
+.tools .btn{min-height:33px;padding:0 12px;font-size:12.5px;border-radius:8px;flex:1}
+.tools .ico{height:16px;width:16px;color:var(--muted)}
+footer{height:42px;border-top:1px solid var(--rule);font-size:12px;flex:none;display:flex;align-items:center;gap:8px;padding:0 18px 0 24px;color:var(--muted)}
+footer #status{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#log{margin-left:auto;gap:6px}
+footer .ico{height:15px;width:15px}
+.quiet{min-height:26px;padding:0 7px;border-radius:6px;color:var(--muted)}
+
+#busy{display:none;width:13px;height:13px;border-radius:50%;border:2px solid var(--rule);border-top-color:var(--blue);animation:spin 1s linear infinite}
+.running #busy{display:inline-block}
+.running #statusDot{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#cover{position:absolute;inset:0;z-index:4;background:#09183150;display:flex;align-items:center;justify-content:center;padding:22px}
+.dialog{width:min(580px,100%);max-height:100%;background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:0 18px 70px #0003;padding:18px 20px;display:flex;flex-direction:column}
+.dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.dialog h2{font-size:18px;letter-spacing:-.35px}
+#logbody{overflow:auto;min-height:0}
+.entry+.entry{margin-top:16px}
+.entry b{font-size:13px}.entry time{font-size:12px;margin-left:10px;color:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.58;margin:6px 0;padding:12px;border-radius:9px;background:var(--soft)}
+.entry.bad pre{color:var(--red);background:var(--rsoft)}
+.logactions{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-top:12px}
+#sample{display:none}
+#reveal{margin-right:auto;font-size:12px}
+#logbody .helpRow{display:flex;align-items:flex-start;gap:12px;padding:13px 0}
+#logbody .helpRow+.helpRow{border-top:1px solid var(--rule)}
+#logbody .helpRow p{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.55;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#logbody .helpRow .ico{margin-top:1px;color:var(--blue);width:19px;height:19px}
+#logbody .helpRow b{font-size:14px}
+.logactions{flex-wrap:wrap}
+.demo{background:linear-gradient(135deg,#d9e8f4,#e7e8f7 65%,#f1e7e4);display:grid;place-content:center}
+.demo article{width:min(932px,96vw);height:min(630px,calc(100vh - 78px));min-height:400px;border-radius:16px;box-shadow:0 22px 65px #1e32472d,0 2px 6px #19344b20}
+.demo #sample{display:flex;align-items:center;justify-content:space-between;padding:0 5px 13px;color:#304669;font-size:13px}
+.demo #sample button{font-size:12px;color:#10499d;margin-left:10px}
+.demo #sample strong{font-weight:620}
+@media (prefers-color-scheme:dark){
+.demo{background:linear-gradient(125deg,#101827,#23314b 55%,#2d2943)}
+.demo #sample,.demo #sample button{color:#d8e3f5}}
+@media(max-height:601px){
+#content{padding-block:15px}.hero{margin-bottom:14px}#drivePic{width:109px}
+#title{font-size:24px}#work{padding:16px 18px}.actions{margin-top:12px}
+#details{margin-top:15px}.rows>div{min-height:34px}.tools{margin-top:12px}
+}
+@media(max-width:881px){
+ article{grid-template-columns:209px minmax(0,1fr)}
+ #content{padding-inline:22px}
+ #work{gap:12px;padding-inline:16px}
+ .btn{font-size:12.5px;padding:0 10px}
+ .hero{gap:10px}#drivePic{width:104px}
+ .titles small{font-size:11px}
+ .brand{height:65px}
+ .rows>div{margin:0 12px}
+ #driver{width:99px}
+}
+@media(max-width:785px){#accent{display:none}.actions{gap:6px}.actions .btn{padding-inline:7px}.tools .btn{padding-inline:5px;font-size:12px}}
+@media(max-width:705px){
+html,body{height:auto;min-height:100%;overflow:auto}
+.demo{display:block;padding:12px 10px 24px}.demo article,article{display:block;width:100%;height:auto;min-height:0}
+#sample{flex-wrap:wrap;gap:7px}.demo #sample{font-size:12px}.demo #sample button{margin-left:0;margin-right:12px}
+aside{padding:0 12px 8px;border-bottom:1px solid var(--rule);border-right:none}
+.brand{height:52px;font-size:16px}.brandmark{width:27px;height:27px}.overline{display:none}
+#devices{display:flex;gap:5px;flex:none;overflow-x:auto}.disk{flex:1 0 auto;min-width:132px;width:auto;height:49px;margin:0;padding:6px 8px;gap:6px}.disk .glyph{display:none}.titles b{font-size:13px}
+#backendPanel{border:none;padding:7px 0 0;display:flex;align-items:center;gap:4px;justify-content:space-between}
+#driverRow,#help,#doctor{width:auto;margin:0;border:none;padding:0 4px;min-height:28px;font-size:12px}
+#driverRow label,.push{display:none}#driver{width:auto;max-width:97px;height:28px}#doctor{font-size:11px}
+#content{padding:19px 14px}#drivePic{width:80px}
+.hero{margin-bottom:15px}#eject{padding:0 7px;font-size:11px;gap:4px}
+#work{padding:15px}.actions .btn{flex-grow:1}.actions{gap:8px;margin-top:12px}
+#title{font-size:20px}.badge{font-size:11px}#meta{font-size:11px}#details{margin-top:12px}
+.tools{gap:5px}.tools .btn{font-size:11.5px;gap:4px;padding:0 5px}.tools .ico{width:14px}
+.rows>div{font-size:12px;gap:8px}.mono{font-size:11px}footer{padding:0 10px}
+#cover{position:fixed;padding:10px}.dialog{padding:14px}#space{overflow:visible}
+#help .ico,#doctor .dot{display:none}
+}
+@media(max-width:420px){#drivePic{width:61px}#work h2{font-size:16px}.tools .ico{display:none}#meta{font-size:10px}.tools .btn{font-size:11px}}
+@media(max-width:365px){#drivePic{display:none}#driver{max-width:74px}#doctor{font-size:10px}.rows>div{margin:0 8px}}
+#languageRow{display:flex;align-items:center;justify-content:space-between;padding:5px 8px 0;font-size:12px;color:var(--muted)}
+#language{width:111px;height:29px;font-size:12px;border:1px solid var(--rule);border-radius:7px;background:var(--paper);padding:0 6px}
+@media(max-width:850px){#language{width:99px}}
+@media(max-width:690px){#backendPanel{flex-wrap:wrap}#languageRow{padding:0}#languageRow label{display:none}#language{width:85px}}
+</style>
+</head>
+<body>
+<div id="sample"><strong>NTFS-RW · Vorschau mit Beispieldaten</strong><div><button id="simulateBlock">Zugriffsfehler zeigen</button><button id="reset">Zurücksetzen</button></div></div>
+<article id="shell">
+<aside>
+ <div class="brand"><div class="brandmark" data-ico="device"></div>NTFS-RW<button id="refresh" class="iconbtn" data-ico="refresh" aria-label="Laufwerke aktualisieren" title="Aktualisieren (⌘R)"></button></div>
+ <div class="overline">Laufwerke <span id="count">0</span></div>
+ <div id="devices" aria-label="Erkannte Laufwerke"></div>
+ <div id="backendPanel">
+  <button id="help" class="sideLink"><span data-ico="shield"></span>Zugriff &amp; Hilfe<span class="push" data-ico="right"></span></button>
+  <div id="languageRow"><label for="language">Sprache</label><select id="language" aria-label="Sprache"><option value="system">System</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
+  <div id="driverRow"><label for="driver">Treiber</label><select id="driver" aria-label="FUSE-Treiber"><option value="fuse-t">FUSE-T</option><option value="macfuse">macFUSE</option></select></div>
+  <button id="doctor" class="sideLink" title="Treiber und Abhängigkeiten prüfen"><i id="driverDot" class="dot"></i><span id="driverText">Wird geprüft</span><span class="push" data-ico="right"></span></button>
+ </div>
+</aside>
+<main>
+<div id="space"><div id="content">
+ <section class="hero">
+  <svg id="drivePic" viewBox="0 0 200 140" aria-hidden="true">
+   <defs>
+    <linearGradient id="top" x1="0" x2="1" y1=".1" y2=".75"><stop stop-color="#f8fcff"/><stop offset=".45" stop-color="#e2e8ef"/><stop offset="1" stop-color="#bac4d2"/></linearGradient>
+    <linearGradient id="bevel" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#98a5b6"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#768295"/><stop offset=".06" stop-color="#c5cdd7"/><stop offset=".6" stop-color="#a1adbe"/><stop offset=".93" stop-color="#8995a5"/><stop offset="1" stop-color="#637084"/></linearGradient>
+    <linearGradient id="port" x2="0" y2="1"><stop stop-color="#202d40"/><stop offset="1" stop-color="#566578"/></linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#223047" stop-opacity=".32"/><stop offset="1" stop-color="#445575" stop-opacity="0"/></radialGradient>
+   </defs>
+   <ellipse cx="100" cy="117" rx="97" ry="15" fill="url(#shadow)"/>
+   <path d="M22 84 L178 84 V103 Q178 116 163 116 H37 Q22 116 22 103Z" fill="url(#edge)" stroke="#8190a3" stroke-width="1.1"/>
+   <path d="M22 87 Q22 79 25 72 L44 22 Q47 13 59 13 H141 Q153 13 156 22 L175 72 Q178 79 178 87 Q178 95 164 95 H36 Q22 95 22 87Z" fill="url(#bevel)" stroke="#99a8bd" stroke-width="1.3"/>
+   <path d="M24 84 Q24 80 27 72 L46 23 Q49 15 60 15 H140 Q151 15 154 23 L173 72 Q176 80 176 84 Q176 92 163 92 H37 Q24 92 24 84Z" fill="url(#top)" stroke="#f7fafb" stroke-width="1.2"/>
+   <g transform="translate(100,50) scale(1.05,.82)" stroke="#8796a9" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M0 17V-15 M-5 -11L0 -18L5 -11Z" fill="#8796a9"/>
+    <path d="M0 9L-12 0V-6 M0 3L12 -5V-10"/>
+    <circle cx="-12" cy="-7" r="2.6" fill="#8796a9"/><circle cy="17" r="3.4" fill="#8796a9"/><rect x="10" y="-13" width="4.5" height="4.5" fill="#8796a9"/>
+   </g>
+   <rect x="79" y="100" width="42" height="10" rx="5" fill="url(#port)" stroke="#d7dee6"/>
+   <path d="M86 105H114" stroke="#8591a2" stroke-width="2.6" stroke-linecap="round"/>
+   <circle cx="158" cy="105" r="4.5" fill="#525f70"/><circle cx="158" cy="105" r="2.8" fill="var(--lamp)"/>
+   <path d="M36 103h17m-17 4h17" fill="none" stroke="#758399" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <div class="summary"><span class="badge" id="badge" hidden></span><h1 id="title">Laufwerke suchen …</h1><p id="meta"></p></div>
+  <button class="btn" id="eject" hidden title="Gesamtes Laufwerk sicher auswerfen"><span data-ico="eject"></span>Auswerfen</button>
+ </section>
+ <div id="work">
+  <div id="accent"><span data-ico="transfer"></span></div>
+  <div class="workbody">
+   <h2 id="task">NTFS-Laufwerk verbinden</h2>
+   <p id="hint"></p>
+   <div class="actions" id="actions"><button id="primary" class="btn main" hidden></button><button class="btn" id="secondary" hidden></button></div>
+   <div id="working" hidden><div class="bar" role="progressbar" aria-label="Vorgang läuft"><i></i></div></div>
+  </div>
+ </div>
+ <section id="details" hidden>
+  <div class="caption"><h2>Laufwerksdetails</h2>
+   <button id="preview" class="quiet" hidden title="Ablauf ohne Änderungen anzeigen"></button>
+  </div>
+  <div class="rows">
+   <div><span>Gerät</span><span id="node" class="mono"></span></div>
+   <div><span>Mountpunkt</span><span id="path" class="mono"></span></div>
+   <div><span>Volume-UUID</span><span class="copyrow"><span id="uuid" class="mono"></span><button id="copy" class="iconbtn" title="UUID kopieren" aria-label="Volume-UUID kopieren" data-ico="copy"></button></span></div>
+  </div>
+ </section>
+ <div id="tools" class="tools" hidden>
+  <button class="btn" id="finder"><span data-ico="folder"></span>Im Finder</button>
+  <button class="btn" id="access" hidden title="Zugriff für die App anfragen"><span data-ico="shield"></span>Zugriff prüfen</button>
+  <button class="btn" id="probe" hidden title="Direkter Lesetest ohne Einhängen"><span data-ico="eye"></span>Lesezugriff prüfen</button>
+  <button class="btn" id="unmount"><span data-ico="unlink"></span>Aushängen</button>
+ </div>
+</div></div>
+<footer><span id="busy"></span><i class="dot" id="statusDot"></i><span id="status" role="status">Suche nach NTFS-Volumes …</span><button class="quiet" id="log"><span data-ico="log"></span>Protokoll</button></footer>
+</main>
+<div id="cover" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+<header><h2 id="modalHeading">Protokoll</h2><button id="close" class="iconbtn" data-ico="x" aria-label="Schließen"></button></header>
+<div id="logbody"></div>
+<div class="logactions">
+ <button id="reveal" class="quiet" hidden>App im Finder zeigen</button>
+ <button id="settings" class="btn" hidden>Datenschutz öffnen</button>
+ <button id="cancel" class="btn" hidden>Abbrechen</button><button id="done" class="btn main">Fertig</button>
+</div>
+</section></div>
+</article>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+// Capture only static template nodes before displaying user-supplied names.
+const templateLabels={
+ "NTFS-RW · Vorschau mit Beispieldaten": "NTFS-RW · Preview with sample data",
+ "Zugriffsfehler zeigen": "Show access error",
+ "Zurücksetzen": "Reset",
+ "Laufwerke aktualisieren": "Refresh drives",
+ "Aktualisieren (⌘R)": "Refresh (⌘R)",
+ "Laufwerke": "Drives",
+ "Erkannte Laufwerke": "Detected drives",
+ "Zugriff & Hilfe": "Access & Help",
+ "Treiber": "Driver",
+ "FUSE-Treiber": "FUSE driver",
+ "Treiber und Abhängigkeiten prüfen": "Check driver and dependencies",
+ "Wird geprüft": "Checking",
+ "Laufwerke suchen …": "Scanning drives …",
+ "Gesamtes Laufwerk sicher auswerfen": "Safely eject the entire drive",
+ "Auswerfen": "Eject",
+ "NTFS-Laufwerk verbinden": "Connect an NTFS drive",
+ "Vorgang läuft": "Working",
+ "Laufwerksdetails": "Drive details",
+ "Ablauf ohne Änderungen anzeigen": "Preview without making changes",
+ "Gerät": "Device",
+ "Mountpunkt": "Mount point",
+ "Volume-UUID": "Volume UUID",
+ "UUID kopieren": "Copy UUID",
+ "Volume-UUID kopieren": "Copy volume UUID",
+ "Im Finder": "Show in Finder",
+ "Zugriff für die App anfragen": "Request access for this app",
+ "Zugriff prüfen": "Check access",
+ "Direkter Lesetest ohne Einhängen": "Test read access without mounting",
+ "Lesezugriff prüfen": "Check read access",
+ "Aushängen": "Unmount",
+ "Suche nach NTFS-Volumes …": "Looking for NTFS volumes …",
+ "Protokoll": "Log",
+ "Schließen": "Close",
+ "App im Finder zeigen": "Show app in Finder",
+ "Datenschutz öffnen": "Open Privacy Settings",
+ "Abbrechen": "Cancel",
+ "Fertig": "Done",
+ "Sprache": "Language"
+};
+const translatedNodes=[];
+for(const node of document.querySelectorAll('body *:not(script)')){
+ for(const child of node.childNodes){
+   if(child.nodeType!==3)continue;
+   const de=child.nodeValue,key=de.trim();
+   if(Object.hasOwnProperty.call(templateLabels,key))
+    translatedNodes.push(()=>{child.nodeValue=L(de,de.replace(key,templateLabels[key]))})
+ }
+ for(const attr of ['title','aria-label']){
+  const de=node.getAttribute(attr);
+  if(de && Object.hasOwnProperty.call(templateLabels,de))
+   translatedNodes.push(()=>node.setAttribute(attr,L(de,templateLabels[de])))
+ }
+}
+let english=false;
+const L=(de,en)=>english?en:de;
+const paths={
+ shield:'M12 2l8 3v6c0 5-5 9-8 11-3-2-8-6-8-11V5Z M8.7 11.6l2.4 2.4 4.5-5',
+ transfer:'M12 15V3M7 8l5-5 5 5M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
+ device:'M3 13l2.8-8h12.4l2.8 8 M5 12h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2 M7 16h.1 M11 16h.1',
+ refresh:'M20 5v5h-5 M4 19v-5h5 M19.7 10a8 8 0 0 0-14.9-2 M4.3 14a8 8 0 0 0 14.9 2',
+ right:'M9 5l7 7-7 7',x:'M6 6l12 12M18 6L6 18',
+ lock:'M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2 M7 10V7a5 5 0 0 1 10 0v3 M12 14v3',
+ check:'M4 13l5 5L20 6',
+ edit:'M14 5l5 5M4 16L16.5 3.5a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1Z',
+ eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+ folder:'M3 8V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8M3 10H21',
+ unlink:'M10 14l4-4M7 9L5 11a5 5 0 0 0 7 7l2-2M10 8l2-2a5 5 0 0 1 7 7l-2 2 M4 4l2 2M18 18l2 2',
+ eject:'M3 14l9-10 9 10ZM4 18h16v2H4Z',
+ copy:'M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2 M4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1',
+ log:'M4 4h16v16H4ZM8 9l2 2-2 2M13 14h3',
+ warn:'M12 3L2 20h20ZM12 9v4m0 3v.2',
+ info:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 11v5m0-9v.2'
+};
+function icon(k){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+ svg.setAttribute('class','ico');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+ p.setAttribute('d',paths[k]);svg.append(p);return svg
+}
+document.querySelectorAll('[data-ico]').forEach(n=>n.replaceChildren(icon(n.dataset.ico)));
+const nativeMode=window.ntfsDesktop===true || !!window.webkit?.messageHandlers?.ntfs;
+let labels,names;
+function localizeActions(){
+labels={
+ 'native-ro':[L('Nur lesbar','Read-only'),'read','lock'],'native-stale':[L('Alte Sitzung','Old session'),'read','lock'],'offline':[L('Ausgehängt','Unmounted'),'','device'],'owned-rw':[L('RW eingebunden','Mounted RW'),'','device'],
+ 'owned-ro':[L('Nur lesbar','Read-only'),'read','lock'],'stale':[L('Sitzung offen','Open session'),'warn','warn'],'conflict':[L('Status unklar','Status unclear'),'warn','warn'],
+ 'foreign-ro':[L('Extern verwaltet','Managed externally'),'read','lock'],'foreign-rw':[L('Extern verwaltet','Managed externally'),'','info']};
+names={importFiles:L('Aktivieren und kopieren','Enable and copy'),access:L('Zugriff prüfen','Check access'),transfer:L('Dateien kopieren','Copy files'),probe:L('Lesezugriff prüfen','Check read access'),mount:L('Schreibzugriff aktivieren','Enable write access'),preview:L('Ablauf ansehen','Preview steps'),test:L('Schreibtest','Write test'),unmount:L('Volume aushängen','Unmount volume'),eject:L('Laufwerk auswerfen','Eject drive'),
+ doctor:L('Treiber prüfen','Check driver'),refresh:L('Aktualisieren','Refresh'),finder:L('Im Finder öffnen','Open in Finder'),scan:L('Geräteerkennung','Drive detection'),settings:L('Datenschutz öffnen','Open Privacy Settings'),reveal:L('App im Finder zeigen','Show app in Finder')};
+}
+localizeActions();
+const s={drives:[],ready:false,busy:'refresh',phase:'',driver:'fuse-t',warning:'',diagnostic:'',selected:'',log:[]};
+let notice='',tone='',prevFocus=null,confirmAction=null,blocked='';
+const selected=()=>s.drives.find(d=>d.key===s.selected);
+const el=(tag,cls='',txt='')=>{let n=document.createElement(tag);n.className=cls;n.textContent=txt;return n};
+function size(n){
+ let i=0,v=Number(n);while(v>=1000&&i<4){i++;v/=1000}
+ return v.toLocaleString(L('de-DE','en-US'),{maximumFractionDigits:v<10?2:1})+' '+['B','KB','MB','GB','TB'][i]
+}
+function put(id,v){$(id).textContent=v;$(id).title=v}
+function message(txt,style=''){notice=txt;tone=style;statusLine()}
+function statusLine(){
+ let text=s.busy?(s.phase||(s.busy==='refresh'?L('Laufwerke aktualisieren …','Refreshing drives …'):(names[s.busy]||L('Vorgang läuft','Working'))+' …')):notice||s.warning||L('Bereit','Ready');
+ $('shell').classList.toggle('running',!!s.busy);
+ $('statusDot').className='dot '+(notice?tone:s.warning?'warn':'ok');put('status',text)
+}
+function button(id,act,name,symbol,enabled=true){
+ const b=$(id);b.hidden=!act;b.disabled=!!s.busy||!enabled;b.dataset.action=act||'';
+ if(act)b.replaceChildren(icon(symbol),document.createTextNode(name))
+}
+function render(){
+ const d=selected(),x=$('devices'),frozen=!!s.busy,job=frozen&&!['refresh','doctor'].includes(s.busy);
+ $('count').textContent=s.drives.length;
+ for(const id of ['language','driver','refresh','doctor','help','settings','reveal'])$(id).disabled=frozen;
+ $('driver').value=s.driver;
+ $('driverDot').className='dot '+(s.ready?'ok':s.diagnostic?'warn':'');
+ $('driverText').textContent=s.ready?L('Treiber bereit','Driver ready'):s.diagnostic?L('Treiber prüfen','Check driver'):L('Wird geprüft','Checking');
+ const top=x.scrollTop;
+ x.replaceChildren();
+ if(!s.drives.length)x.append(el('div','noitems',frozen?L('Suche läuft …','Scanning …'):L('Keine NTFS-Volumes','No NTFS volumes')));
+ for(const disk of s.drives){
+  const [name,style]=labels[disk.state],b=el('button','disk'+(d===disk?' current':''));
+  b.disabled=frozen;b.setAttribute('aria-pressed',String(d===disk));b.title=disk.name+' · '+disk.node+' · '+name;
+  const g=el('span','glyph'),t=el('span','titles'),small=el('small');g.append(icon('device'));
+  small.append(el('i','dot '+style),document.createTextNode(size(disk.bytes)+' · '+(disk.state==='owned-rw'?'RW':name)));t.append(el('b','',disk.name),small);b.append(g,t);
+  b.onclick=()=>{s.selected=disk.key;notice='';render();x.querySelector('.current')?.focus()}; x.append(b)
+ }
+ x.scrollTop=top;
+ for(const id of ['primary','secondary','preview'])button(id,null);
+ for(const id of ['probe','access','finder','unmount','eject']){$(id).hidden=true;$(id).disabled=true}
+ $('details').hidden=$('tools').hidden=$('badge').hidden=!d;
+ $('drivePic').setAttribute('class',!d||d.state==='offline'?'off':d.state==='owned-rw'?'green':'');
+ let hint='',title='',pic='transfer',warn=false;
+ if(!d){
+  put('title',frozen?L('Laufwerke suchen …','Scanning drives …'):s.drives.length?L('Volume auswählen','Select a volume'):s.warning?L('Laufwerksliste prüfen','Check the drive list'):L('Kein NTFS-Laufwerk','No NTFS drive'));
+  put('meta',frozen?'':s.drives.length?L('Wähle links das gewünschte Volume.','Select a volume on the left.'):s.warning?L('Details findest du im Protokoll.','See the log for details.'):L('Warte auf ein externes Volume.','Waiting for an external volume.'));
+  const ejected=!frozen&&notice===L('Laufwerk ausgeworfen','Drive ejected');
+  title=ejected?L('Sicher ausgeworfen','Safely ejected'):s.drives.length?L('Laufwerk prüfen','Check drive'):L('Laufwerk verbinden','Connect a drive');
+  hint=ejected?L('Du kannst das ausgeworfene Laufwerk jetzt abziehen.','You can now unplug the ejected drive.'):s.drives.length?L('Prüfe vor der Auswahl die Gerätekennung und die Größe.','Check the device ID and size before selecting a volume.'):L('Schließe ein NTFS-Laufwerk an. Die App aktualisiert die Liste automatisch.','Connect an NTFS drive. The list refreshes automatically.');
+  pic=ejected?'check':'device';
+  button('primary',frozen?'':'refresh',L('Aktualisieren','Refresh'),'refresh');
+ }else{
+  const [state,style,symbol]=labels[d.state],external=d.location==='extern',m=['native-ro','native-stale','offline'].includes(d.state);
+  const ours=d.state.startsWith('owned-'),rw=d.state==='owned-rw',canUnmount=external&&(ours||['native-ro','native-stale','stale'].includes(d.state));
+  const act=(id,allow)=>{$(id).hidden=!allow;$(id).disabled=frozen||!allow};
+  put('title',d.name);put('node',d.node);put('uuid',d.uuid==='-'?L('Nicht verfügbar','Unavailable'):d.uuid);put('path',d.path==='-'?'–':d.path);
+  put('meta',size(d.bytes)+'  ·  NTFS  ·  '+(external?L('Extern','External'):d.location==='intern'?L('Intern','Internal'):L('Lage unbekannt','Location unknown'))+(ours&&d.owner!=='-'?'  ·  '+(d.owner==='fuse-t'?'FUSE-T':'macFUSE'):''));
+  $('badge').className='badge '+style;$('badge').replaceChildren(icon(symbol),document.createTextNode(state));
+  $('copy').disabled=frozen||d.uuid==='-';
+  act('finder',d.path.startsWith('/Volumes/')&&d.state!=='conflict');
+  act('unmount',canUnmount);act('eject',canUnmount||external&&d.state==='offline');
+  act('probe',external&&d.state==='offline'&&s.ready);
+  act('access',external&&['native-ro','native-stale'].includes(d.state));
+  if(!external){
+   title=L('Nur zur Ansicht','View only');pic='lock';hint=L('Über die App lassen sich nur eindeutig externe NTFS-Laufwerke ändern.','The app can only modify NTFS drives identified as external.')
+  }else if(m&&!d.writable){
+   title=L('Schreibschutz prüfen','Check write protection');pic='lock';warn=true;hint=L('Prüfe den Schalter am Kartenadapter. Das Medium meldet keinen bestätigten Schreibzugriff.','Check the lock switch on the card adapter. The device has not confirmed write access.')
+  }else if(m){
+   button('preview','preview',names.preview,'eye');
+   if(!s.ready){
+    title=L('Treiber prüfen','Check driver');pic='info';warn=true;
+    button('primary','doctor',L('Einrichtung prüfen','Check setup'),'info');
+    hint=L('Der ausgewählte Treiber ist noch nicht einsatzbereit.','The selected driver is not ready yet.')
+   }else if(blocked===d.key){
+    title=L('Zugriff für NTFS-RW prüfen','Check access for NTFS-RW');pic='shield';warn=true;
+    hint=L('Prüfe die Freigabe der App in macOS. Starte den Vorgang danach selbst erneut.','Review the macOS permissions for this app, then retry the operation.');
+    button('primary','help',L('Zugriff & Hilfe','Access & Help'),'shield');
+    button('secondary','mount',L('Erneut versuchen','Try again'),'refresh');
+   }else{
+    title=L('Dateien vom Mac übertragen','Transfer files from your Mac');
+    hint=L('Beim Kopieren aktiviert NTFS-RW den Schreibzugriff und vergleicht jede Kopie mit dem Original.','NTFS-RW enables write access and compares each copy with the original.');
+    if(d.uuid!=='-'){
+     button('primary','importFiles',names.transfer,'transfer');
+     button('secondary','mount',names.mount,'edit')
+    }else{
+     title=L('Schreibzugriff vorbereiten','Prepare write access');hint=L('Ohne Volume-UUID sind Einhängen und Kopieren getrennte Schritte.','Without a volume UUID, mount the drive first and copy files separately.');
+     button('primary','mount',names.mount,'edit')
+    }
+    if(d.state==='native-stale')hint=L('Vor dem Schreibtest prüft NTFS-RW den alten Sitzungseintrag auf dem Mac.','NTFS-RW checks the old session on your Mac before the write test.');
+    if(s.driver==='macfuse')hint+=L(' macFUSE kann eine Kernel-Erweiterung benötigen.',' macFUSE may require a kernel extension.')
+   }
+  }else if(rw){
+   title=L('Schreibzugriff testen oder kopieren','Test write access or copy files');pic='transfer';
+   button('primary','transfer',names.transfer,'transfer');button('secondary','test',names.test,'check');
+   hint='NTFS-RW testet den Schreibzugriff vor der Kopie. Danach vergleicht die App jede Datei mit dem Original.'
+  }else if(d.state==='conflict'){
+   title=L('Zuordnung unklar','Conflicting drive information');pic='warn';warn=true;hint=L('Die Geräteangaben widersprechen sich. Lass das Laufwerk angeschlossen und aktualisiere die Liste.','Device details do not match. Keep the drive connected and refresh the list.');
+   button('primary','refresh',L('Aktualisieren','Refresh'),'refresh')
+  }else if(d.state==='stale'||d.state==='owned-ro'){
+   title=L('Sitzung beenden','End session');pic='info';hint=L('Wähle „Aushängen“. Danach kannst du den Schreibzugriff erneut aktivieren.','Choose “Unmount”. You can then enable write access again.')
+  }else{title=L('Extern verwaltet','Managed externally');pic='lock';hint=L('Dieses Volume wird von einem anderen Treiber verwaltet.','Another driver manages this volume.')}
+  $('tools').hidden=['finder','probe','access','unmount'].every(id=>$(id).hidden)
+ }
+ $('work').classList.toggle('caution',warn&&!job);
+ $('working').hidden=!job;
+ $('actions').hidden=job||($('primary').hidden&&$('secondary').hidden);
+ $('accent').replaceChildren(icon(job?'refresh':pic));
+ put('task',job?(names[s.busy]||L('Vorgang läuft','Working')):title);
+ put('hint',job?s.phase||L('Laufwerk angeschlossen lassen …','Keep the drive connected …'):hint);statusLine()
+}
+function record(e){
+ s.log.unshift({...e,when:new Date().toLocaleTimeString(L('de-DE','en-US'))});s.log.length=Math.min(35,s.log.length)
+}
+function closeDialog(){
+ $('cover').hidden=true;confirmAction=null;
+ if(prevFocus?.isConnected)prevFocus.focus();prevFocus=null
+}
+function row(symbol,title,text){
+ const item=el('div','helpRow'),copy=el('div');
+ copy.append(el('b','',title),el('p','',text));item.append(icon(symbol),copy);$('logbody').append(item)
+}
+function dialog(title,entries,choice=null){
+ if($('cover').hidden)prevFocus=document.activeElement;
+ const body=$('logbody');body.replaceChildren();confirmAction=choice;
+ $('modalHeading').textContent=title;
+ $('settings').hidden=$('reveal').hidden=true;
+ if(!entries.length)body.append(el('div','noitems',L('Noch keine Aktionen in dieser Sitzung.','No actions in this session yet.')));
+ for(const e of entries){
+  const entry=el('div','entry'+(e.code!==0?' bad':''));
+  if(e.when)entry.append(el('b','',names[e.kind]||e.kind),el('time','',e.when+(e.code?' · Code '+e.code:'')));
+  entry.append(el('pre','',e.text||L('Keine Ausgabe.','No output.')));body.append(entry)
+ }
+ $('done').textContent=choice?L('Simulieren','Simulate'):L('Fertig','Done');$('cancel').hidden=!choice;
+ $('cover').hidden=false;body.scrollTop=0;$(choice?'cancel':'done').focus()
+}
+function sheet(title){dialog(title,[]);$('logbody').replaceChildren()}
+function help(denied=false){
+ sheet(denied?L('macOS hat den Zugriff verweigert','macOS denied access'):L('Zugriff & Hilfe','Access & Help'));
+ const d=selected();
+ if(denied)row('warn',L('Vorgang gestoppt','Operation stopped'),L('Lass das Laufwerk angeschlossen. Die erste Fehlermeldung findest du im Protokoll. Prüfe die Freigabe und starte den Vorgang selbst neu.','Keep the drive connected. Check the first error in the log, review permissions and retry manually.'));
+ row('shield',L('Wechselmedien freigeben','Allow removable volumes'),L('Öffne „Datenschutz & Sicherheit“ → „Dateien & Ordner“ → „NTFS-RW“. Erlaube den Zugriff auf Wechselmedien. Bei FUSE-T kann macOS zusätzlich nach Netzwerkvolumes fragen.','Open Privacy & Security → Files & Folders → NTFS-RW. Allow access to removable volumes. FUSE-T may also prompt for network volume access.'));
+ row('device',L('Wenn NTFS-RW fehlt','If NTFS-RW is missing'),L('Wähle die Karte und klicke auf „Zugriff prüfen“. Bei ausgehängten Karten löst „Lesezugriff prüfen“ eine Geräteprüfung aus. Bestätige nur die passenden macOS-Dialoge.','Select the card and choose “Check access”. For an unmounted card, choose “Check read access”. Approve only the expected macOS prompts.'));
+ row('refresh',L('Nach Änderungen','After changing permissions'),L('Beende NTFS-RW und öffne dieselbe App erneut. „App im Finder zeigen“ markiert die laufende Version. Die App startet keinen Auftrag von selbst.','Quit NTFS-RW and reopen the same app. “Show app in Finder” identifies the running copy. No operation restarts automatically.'));
+ if(d?.state==='owned-rw')row('transfer',L('Dateien sicher kopieren','Copy files safely'),L('Wähle „Dateien kopieren“. Warte auf die Prüfung und wirf die Karte erst danach aus.','Choose “Copy files”. Wait for verification before ejecting the card.'));
+ $('settings').hidden=$('reveal').hidden=false
+}
+function applyLanguage(code,choice){
+ const changed=english!==(code==='en');
+ english=code==='en';
+ if(document.documentElement)document.documentElement.lang=english?'en':'de';
+ $('language').value=choice;
+ translatedNodes.forEach(update=>update());
+ localizeActions();
+ if(changed){
+  if(!$('cover').hidden)closeDialog();
+  notice='';tone='';
+  if(!nativeMode)for(const d of s.drives){
+    const example=examples().find(x=>x.uuid===d.uuid);
+    if(example)d.name=example.name;
+  }
+ }
+ render()
+}
+window.ntfsRender=function(data){
+ if(data.language){applyLanguage(data.language,data.preference);return}
+ const old=selected(),oldWarning=s.warning;
+ const {event,...updates}=data;Object.assign(s,updates);
+ if(data.drives){
+  const same=old && s.drives.find(x=>x.node===old.node&&x.uuid===old.uuid&&x.partition===old.partition&&x.bytes===old.bytes&&x.location===old.location);
+  const next=same||(!old&&s.selected!=='none'?s.drives[0]:null);
+  s.selected=next?next.key:s.drives.length?'none':'';
+  if(!same)blocked='';
+  if(old&&!same&&!event){notice=L('Auswahl hat sich geändert.','Selection changed.');tone='read'}
+  if(s.warning&&s.warning!==oldWarning){record({kind:'scan',code:1,text:s.warning});notice=L('Geräteerkennung prüfen','Check drive detection');tone='warn'}
+ }
+ if(event){
+  record(event);
+  const success={transfer:L('Kopie geprüft','Copy verified'),probe:L('Leseprüfung erfolgreich','Read check passed'),access:L('Zugriffsprüfung abgeschlossen','Access check complete'),mount:L('Schreibzugriff aktiv und getestet','Write access enabled and tested'),test:L('Schreibtest erfolgreich','Write test passed'),unmount:L('Volume ausgehängt','Volume unmounted'),eject:L('Laufwerk ausgeworfen','Drive ejected'),preview:L('Vorschau erstellt','Preview ready'),doctor:L('Treiber bereit','Driver ready'),finder:L('Finder geöffnet','Finder opened')};
+  notice=event.code===0?success[event.kind]||L('Fertig','Done'):event.code===-128?L('Abgebrochen','Cancelled'):L('Aktion fehlgeschlagen','Operation failed');
+  tone=event.code===0?'ok':event.code===-128?'':'warn';
+  if(event.code===0&&['mount','probe','access','transfer','unmount'].includes(event.kind))blocked='';
+  if((event.code===8||[1,7].includes(event.code)&&/Operation not permitted/.test(event.text))&&['probe','mount','access','transfer','test'].includes(event.kind)){
+    blocked=selected()?.key||'';notice='Zugriff verweigert';help(true)
+  }else if(event.code===10){
+   notice=L('Einbindung noch nicht bestätigt','Mount not yet confirmed');
+   sheet(L('Einbindung noch nicht bestätigt','Mount not yet confirmed'));
+   row('warn',L('Karte angeschlossen lassen','Keep the card connected'),L('Es wurde noch kein Schreibtest ausgeführt. Aktualisiere mit ⌘R. Bei „RW eingebunden“ wähle „Schreibtest“.','The write test has not run yet. Refresh with ⌘R. If you see “Mounted RW”, choose “Write test”.'));
+   row('eject',L('Sicher trennen','Disconnect safely'),L('Bei unklarem Status das Protokoll prüfen. Erst nach bestätigtem Auswerfen abziehen.','If the status is unclear, check the log. Unplug only after ejection is confirmed.'));
+  }else if(event.code===9){
+   notice=L('Schreibtest fehlgeschlagen · keine Kopie','Write test failed · no copy');
+   sheet(L('Schreibtest fehlgeschlagen','Write test failed'));
+   row('warn',L('Keine Dateien übertragen','No files transferred'),L('Der Mount kann noch aktiv sein. Die Anzeige „RW eingebunden“ bestätigt nur die Einbindung. Die genaue Ursache steht im Protokoll.','The mount may still be active. “Mounted RW” only confirms the mount. See the log for details.'));
+   row('eject',L('Sicher trennen','Disconnect safely'),L('Schließe alle Dateien. Wähle „Auswerfen“ und warte auf die Bestätigung. Bei einem Fehler die Karte angeschlossen lassen.','Close all files. Choose “Eject” and wait for confirmation. If it fails, keep the card connected.'));
+  }else if(event.kind==='preview'&&event.code===0){
+    const target=selected();
+    sheet(L('Ablauf ansehen','Preview steps'));
+    row('eye',L('Vorschau ohne Änderungen','Preview without changes'),target?target.name+' · '+target.node+' · '+size(target.bytes):L('Die Auswahl hat sich geändert. Bitte erneut prüfen.','The selection changed. Check again.'));
+    row('shield',L('Zugriff und Identität prüfen','Check access and identity'),L('NTFS-RW fragt den Zugriff in der App an. Der eigentliche Auftrag benötigt die macOS-Administratorfreigabe.','NTFS-RW requests access in the app. The operation requires administrator approval.'));
+    if(target?.state==='native-stale')row('unlink',L('Alte Sitzung prüfen','Check old session'),L('Die App hängt den Lesemount aus. Sie prüft, ob die alte Sitzung bereinigt werden kann.','The app unmounts the read-only volume and checks whether the old session can be cleared.'));
+    else if(target?.state==='native-ro')row('unlink',L('Lesemount trennen','Unmount read-only volume'),L('Die App hängt das ausgewählte Volume regulär aus und prüft erneut die Geräteidentität.','The app unmounts the selected volume normally and checks the device identity again.'));
+    row('edit',L('Schreibzugriff aktivieren','Enable write access'),L('NTFS-3G prüft das Dateisystem. Anschließend bindet NTFS-RW das Volume über ','NTFS-3G checks the file system. NTFS-RW then mounts the volume using ')+(s.driver==='fuse-t'?'FUSE-T':'macFUSE')+L(' ein und prüft es mit einer temporären Datei. Den technischen Ablauf findest du im Protokoll.',' and tests it with a temporary file. See the log for details.'));
+  }else if(event.kind==='transfer'&&event.code===0){
+    const dest=event.text.split('\n').filter(l=>l.startsWith(L('Zielordner · ','Destination · '))).pop();
+    const total=event.text.match(/(?:Kopie geprüft|Copy verified) · (\d+) (?:Datei|file)/);
+    sheet(L('Kopie geprüft','Copy verified'));
+    row('check',total?(total[1]==='1'?L('1 Datei übertragen','1 file transferred'):total[1]+L(' Dateien übertragen',' files transferred')):L('Dateien übertragen','Files transferred'),L('Die Kopien stimmen bytegenau mit den Originalen überein. Behalte die Originale, bis du die Kopien nach dem Auswerfen und erneuten Anschließen geprüft hast.','Every copy matched the original byte for byte. Keep the originals until you have checked the copies after ejecting and reconnecting the drive.'));
+    if(dest)row('folder',L('Zielordner','Destination'),dest.slice(L('Zielordner · ','Destination · ').length))
+  }else if(event.code!==-128&&(['probe','access','doctor'].includes(event.kind)||event.code!==0||!nativeMode&&['settings','reveal','finder'].includes(event.kind))){
+   dialog(names[event.kind]||L('Ergebnis','Result'),[s.log[0]])
+  }
+ }
+ if(Object.keys(data).length===1&&typeof data.phase==='string'){
+  if(s.busy)put('hint',s.phase);statusLine();return
+ }
+ render()
+};
+function request(action,value=''){
+ const d=selected();
+ if(s.busy&&action!=='start')return;
+ if(action==='help'){help();return}
+ if(action==='refresh'||action==='backend')notice='';
+ const packet={action,key:d?.key||'',value};
+ if(nativeMode){
+  if(window.webkit?.messageHandlers?.ntfs)window.webkit.messageHandlers.ntfs.postMessage(packet);
+  else window.ntfsRender({busy:'',warning:L('Die Verbindung zur macOS-App fehlt.','The macOS app is not connected.')});
+ }else simulate(packet);
+}
+for(const id of ['refresh','doctor','unmount','eject','finder','probe','access','help','settings','reveal'])$(id).onclick=()=>request(id);
+for(const id of ['primary','secondary','preview'])$(id).onclick=()=>request($(id).dataset.action);
+function demoLanguage(choice){
+ const code=choice==='system' ? ((window.navigator?.language||'de').toLowerCase().startsWith('de')?'de':'en') : choice;
+ applyLanguage(code,choice);
+}
+$('language').onchange=e=>{
+ const choice=e.target.value;
+ if(nativeMode)request('language',choice);
+ else {
+   try{window.localStorage.setItem('ntfs-ui-language',choice)}catch{}
+   demoLanguage(choice)
+ }
+};
+$('driver').onchange=e=>request('backend',e.target.value);
+$('log').onclick=()=>dialog(L('Protokoll','Log'),s.log);
+$('close').onclick=$('cancel').onclick=closeDialog;
+$('done').onclick=()=>{const fn=confirmAction;closeDialog();if(fn)fn()};
+$('copy').onclick=async()=>{
+ if(nativeMode)request('copy');
+ else try{await navigator.clipboard.writeText(selected().uuid)}catch{dialog(L('Volume-UUID','Volume UUID'),[{text:selected().uuid,code:0}]);return}
+ message(L('Volume-UUID kopiert','Volume UUID copied'),'ok')
+};
+document.addEventListener('keydown',e=>{
+ if(!$('cover').hidden){
+  if(e.key==='Escape')closeDialog();
+  if(e.key==='Tab'){
+   const a=[$('close'),$('reveal'),$('settings'),$('cancel'),$('done')].filter(n=>!n.hidden&&!n.disabled);
+   e.preventDefault();a[(a.indexOf(document.activeElement)+(e.shiftKey?-1:1)+a.length)%a.length].focus()
+  }
+ }
+});
+// Die Vorschau im Browser besitzt keinerlei Verbindung zu echten Geräten.
+function examples(){
+ const ex=(id,name,bytes,uuid,state,path,owner='-')=>({node:'/dev/'+id,name,bytes,uuid,state,path,owner,location:'extern',writable:true,key:[id,uuid,'-',bytes,state].join('|'),partition:'-'});
+ return [
+  ex('disk4s1',L('Speicherkarte','Memory card'),'63847792640','B311EEA4-6F6C-4D56-A3CA-37D6E4E0FD90','native-ro','/Volumes/Speicherkarte'),
+  ex('disk5s2',L('Projekte','Projects'),'500107862016','CF5D36C1-2F2C-4005-A9ED-1AAA135A3EBD','owned-rw','/Volumes/NTFS-disk5s2.t7Fg8kL4','fuse-t'),
+  ex('disk6s1',L('Archiv SSD','Archive SSD'),'1000204886016','8904CC9A-13D0-4F91-BA0D-C01B886ABC01','offline','-')
+ ]
+}
+function simulate({action:a,value}){
+ if(nativeMode)return;
+ let disks=s.drives.map(d=>({...d})),d=disks.find(x=>x.key===s.selected);
+ const update=(patch={})=>window.ntfsRender({busy:'',phase:'',driver:s.driver,ready:true,drives:disks,...patch});
+ const finish=(text,kind=a)=>update({event:{code:0,kind,text:L('Simulation mit Beispieldaten\n\n','Simulation with sample data\n\n')+text}});
+ if(a==='start'||a==='refresh')return update({drives:a==='start'?examples():disks});
+ if(a==='backend')return update({driver:value});
+ if(a==='doctor')return finish(L('FUSE-Bibliothek und NTFS-3G sind im Beispiel einsatzbereit. Die echte Prüfung erfolgt in der Mac-App.','In this example the FUSE library and NTFS-3G are ready. The Mac app checks your installation.'));
+ if(a==='settings')return finish(L('In der Mac-App öffnet sich die Systemeinstellung für „Dateien & Ordner“. Hier werden keine Einstellungen verändert.','The Mac app opens Files & Folders in System Settings. This preview changes no settings.'));
+ if(a==='reveal')return finish(L('Die laufende NTFS-RW-App wird im Finder markiert.','Finder highlights the running copy of NTFS-RW.'));
+ if(!d)return;
+ if(a==='preview')return finish(d.node+'\n'+(d.state.startsWith('native-')?L('1. Volume-Zugriff anfragen und Lesemount sauber aushängen\n','1. Request volume access and unmount the read-only volume\n'):L('1. Gerätezugriff anfragen\n','1. Request device access\n'))+L('2. Geräteidentität und NTFS-Zustand prüfen\n3. Mit ','2. Check device identity and NTFS state\n3. Mount with ')+$('driver').selectedOptions[0].text+L(' einhängen\n4. Testordner und Datei anlegen, prüfen und entfernen\n\nDie Vorschau verändert keine Daten.','\n4. Create, check and remove a test folder and file\n\nThe preview leaves your data unchanged.'));
+ if(a==='finder')return finish(L('Die App öffnet diesen Ordner im Finder.\n','The app opens this folder in Finder.\n')+d.path);
+ const prompts={importFiles:L('Du wählst Dateien aus. NTFS-RW fragt die Freigabe an, aktiviert den Schreibzugriff und prüft das Ziel. Erst dann startet die Kopie.','Select files. NTFS-RW requests access, enables writing and checks the destination before copying.'),transfer:L('Du wählst Dateien aus. NTFS-RW speichert sie im gewählten Ordner und prüft sie byteweise.','Select files. NTFS-RW saves them in the chosen folder and compares their contents byte for byte.'),access:L('NTFS-RW fragt Zugriff auf das Volume an. Die Dateien bleiben unverändert.','NTFS-RW requests volume access. Your files stay unchanged.'),probe:L('Das ausgehängte Volume wird nur gelesen. Es bleibt ausgehängt.','The app only reads the unmounted volume. It stays unmounted.'),mount:L('Die App fragt um Freigabe. Dann legt sie einen Testordner mit einer Textdatei an und entfernt beides nach der Prüfung.','The app requests access, creates a test folder and text file and removes both after verification.'),test:L('Ein Testordner und eine Datei werden angelegt, geprüft und entfernt.','A test folder and file are created, checked and removed.'),unmount:L('Nur dieses Volume wird getrennt.','Only this volume will be unmounted.'),eject:L('Alle Volumes auf diesem Laufwerk werden getrennt.','All volumes on this drive will be unmounted.')};
+ if(!prompts[a])return;
+ dialog(names[a]+'?',[{code:0,text:L('Simulation · ','Simulation · ')+d.name+' · '+d.node+'\n\n'+prompts[a]}],()=>{
+  if(a==='mount'||a==='importFiles'){d.state='owned-rw';d.owner=s.driver;d.path='/Volumes/NTFS-'+d.node.slice(5)+'.Demo0001'}
+  if(a==='unmount'){d.state='offline';d.path='-';d.owner='-'}
+  if(a==='eject')disks=disks.filter(x=>x.key!==d.key);
+  d.key=[d.node.slice(5),d.uuid,'-',d.bytes,d.state].join('|');
+  if(a==='transfer'||a==='importFiles')return finish(L('Kopie geprüft · 1 Datei(en)\nZielordner · ','Copy verified · 1 file(s)\nDestination · ')+d.path+'/Fotos','transfer');
+  finish(d.name+' · '+names[a]+L(' abgeschlossen.',' complete.'))
+ })
+}
+if(!nativeMode){
+ document.body.classList.add('demo');
+ let choice='system';
+ try{choice=window.localStorage.getItem('ntfs-ui-language')||choice}catch{}
+ demoLanguage(['en','de','system'].includes(choice)?choice:'system');
+ $('reset').onclick=()=>{closeDialog();s.drives=[];s.log=[];s.selected='';s.driver='fuse-t';notice='';blocked='';request('start')};
+ $('simulateBlock').onclick=()=>{if(!$('cover').hidden)closeDialog();window.ntfsRender({event:{code:8,kind:'mount',text:L('Simulation · macOS hat NTFS-RW den Zugriff auf das Gerät verweigert.','Simulation · macOS denied NTFS-RW access to this device.')}})}
+}
+request('start')
+</script>
+</body>
+</html>

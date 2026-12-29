@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+ <key>CFBundleDevelopmentRegion</key><string>de</string>
+ <key>CFBundleDisplayName</key><string>NTFS-RW</string>
+ <key>CFBundleName</key><string>NTFS-RW</string>
+ <key>CFBundleExecutable</key><string>NTFS-RW</string>
+ <key>CFBundleIconFile</key><string>NTFS-RW.icns</string>
+ <key>CFBundleIdentifier</key><string>local.ntfs-rw.gui</string>
+ <key>CFBundlePackageType</key><string>APPL</string>
+ <key>CFBundleShortVersionString</key><string>1.7.0</string>
+ <key>CFBundleVersion</key><string>14</string>
+ <key>LSMinimumSystemVersion</key><string>12.0</string>
+ <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+ <key>NSHighResolutionCapable</key><true/>
+ <key>CFBundleDocumentTypes</key>
+ <array><dict>
+  <key>CFBundleTypeName</key><string>Dateien für den NTFS-Import</string>
+  <key>CFBundleTypeRole</key><string>Viewer</string>
+  <key>LSHandlerRank</key><string>Alternate</string>
+  <key>LSItemContentTypes</key><array><string>public.data</string></array>
+ </dict></array>
+ <key>NSServices</key><array>
+  <dict>
+   <key>NSMenuItem</key><dict><key>default</key><string>NTFS-RW – Zielordner merken</string></dict>
+   <key>NSMessage</key><string>rememberNTFSTarget</string>
+   <key>NSPortName</key><string>NTFS-RW</string>
+   <key>NSSendTypes</key><array><string>public.file-url</string><string>NSFilenamesPboardType</string></array>
+   <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>
+  </dict>
+  <dict>
+   <key>NSMenuItem</key><dict><key>default</key><string>NTFS-RW – Dateien kopieren</string></dict>
+   <key>NSMessage</key><string>copyToNTFS</string>
+   <key>NSPortName</key><string>NTFS-RW</string>
+   <key>NSSendTypes</key><array><string>public.file-url</string><string>NSFilenamesPboardType</string></array>
+   <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>
+  </dict>
+ </array>
+ <key>NSPrincipalClass</key><string>NSApplication</string>
+ <key>NSRemovableVolumesUsageDescription</key><string>NTFS-RW öffnet das ausgewählte externe NTFS-Laufwerk, um den Zugriff zu prüfen und auf deinen Wunsch Dateien dorthin zu kopieren.</string>
+ <key>NSNetworkVolumesUsageDescription</key><string>FUSE-T zeigt das lokale NTFS-Volume als Netzwerkvolume an. Der Schreibtest benötigt Zugriff auf diesen Ordner.</string>
+</dict>
+</plist>
